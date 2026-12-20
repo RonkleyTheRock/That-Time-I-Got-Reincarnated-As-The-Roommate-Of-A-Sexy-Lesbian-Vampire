@@ -3,6 +3,8 @@ import os
 import settings
 
 screen = pygame.display.set_mode((settings.ScreenWidth, settings.ScreenHeight))
+moving_left=False
+moving_right=False
 
 class player(pygame.sprite.Sprite):
     def __init__(self,char_type, x, y, scale,speed):
@@ -15,7 +17,6 @@ class player(pygame.sprite.Sprite):
         self.in_air=True
         self.vel_y=0
         self.jump_count=0
-        self.dash_count=0
         self.last_direction={pygame.K_a: None, pygame.K_d: None}
         self.dash_frames=0
         self.dash_direction=0
@@ -53,25 +54,25 @@ class player(pygame.sprite.Sprite):
         self.regenerate_energy()
         #jump
         if self.jump:
-            if self.jump_count < self.max_jumps and self.can_jump():
-                self.vel_y = -11
-                self.jump_count += 1
-                self.in_air = True
-                self.on_jump()
-            self.jump = False
-
-    
-        if self.dash_frames > 0:
-            dx=self.dash_direction*settings.DashSpeed
+            if self.jump_count < self.max_jumps and self.CanJump():
+                self.vel_y=-11
+                self.jump_count+=1
+                self.in_air=True
+                self.OnJump()
+            self.jump=False
+        
+        #move and dashing
+        if self.dash_frames>0:
+            dx=self.direction*settings.DashSpeed
             self.dash_frames-=1
         elif moving_left:
             dx = -self.speed
             self.flip=False
-            self.direction=1
+            self.direction=-1
         elif moving_right:
             dx = self.speed
-            self.flip=True
-            self.direction=-1
+            self.flip = True
+            self.direction = 1
 
         #gravity
         self.vel_y += settings.Gravity
@@ -85,41 +86,19 @@ class player(pygame.sprite.Sprite):
             dy=500-self.rect.bottom
             if self.in_air:
                 self.jump_count=0
-                self.dash_count=0
             self.vel_y=0
             self.in_air=False
 
         ####################update position (DONT TOUCH)#########################
         self.rect.x += dx
         self.rect.y += dy
-
     def handle_keydown(self, key):
-        if key not in self.last_direction:
+        if key!=pygame.K_LSHIFT:
             return
-
-        now = pygame.time.get_ticks()
-        previous_tap = self.last_direction[key]
-        dash_available = (
-            not self.in_air
-            or self.dash_count < self.max_dashes
-        )
-
-        if (
-            previous_tap is not None
-            and now - previous_tap <= settings.DoubleTapTime
-            and dash_available
-            and self.can_dash()
-        ):
-            self.dash_direction = -1 if key == pygame.K_a else 1
+        if self.dash_frames == 0 and self.CanDash():
+            self.dash_direction = self.direction
             self.dash_frames = settings.DashFrames
-
-            if self.in_air:
-                self.dash_count += 1
-
-            self.on_dash()
-            self.last_direction[key] = None
-        else:
-            self.last_direction[key] = now
+            self.OnDash()
 
     def update_action(self, new_action):
         if self.alive:
@@ -138,13 +117,13 @@ class player(pygame.sprite.Sprite):
             if self.frame_index >= len(self.animation_list[self.action]):
                 self.frame_index = 0
     
-    def can_jump(self):
+    def CanJump(self):
         return True
-    def on_jump(self):
+    def OnJump(self):
         pass
-    def can_dash(self):
+    def CanDash(self):
         return True
-    def on_dash(self):
+    def OnDash(self):
         pass
     def regenerate_energy(self):
         pass
@@ -155,19 +134,18 @@ class Angel(player):
     def __init__(self, x, y, scale, speed):
         super().__init__("Angel", x, y, scale, speed)
         self.max_jumps=settings.AngelMaxJumps
-        self.max_dashes=settings.AngelMaxDashes
         self.energy =settings.Energy
         self.max_energy =settings.MaxEnergy
         self.jump_cost=settings.AngelJumpCost
         self.dash_cost=settings.AngelDashCost
 
-    def can_jump(self):
+    def CanJump(self):
         return self.energy>=self.jump_cost
-    def on_jump(self):
+    def OnJump(self):
         self.energy-=self.jump_cost
-    def can_dash(self):
+    def CanDash(self):
         return self.energy >= self.dash_cost
-    def on_dash(self):
+    def OnDash(self):
         self.energy -= self.dash_cost
     def regenerate_energy(self):
         self.energy = min(self.max_energy, self.energy + settings.EnergyRegen)
